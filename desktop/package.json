@@ -1,0 +1,35 @@
+{
+  "name": "veil",
+  "productName": "Veil",
+  "version": "1.0.0",
+  "description": "Veil: a free, open-source WireGuard VPN app for Windows, macOS and Linux",
+  "main": "main.js",
+  "author": "Vakaris Jonas Jankauskas",
+  "license": "MIT",
+  "homepage": "https://github.com/SantaNarko/veil",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "^33.4.11", "electron-builder": "^25.1.8", "jsqr": "^1.4.0" },
+  "build": {
+    "appId": "com.santanarko.veil",
+    "productName": "Veil",
+    "npmRebuild": false,
+    "files": ["main.js", "preload.js", "renderer/**/*", "assets/**/*", "package.json"],
+    "extraResources": [{ "from": "bin/${os}", "to": "bin" }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "requireAdministrator",
+      "artifactName": "Veil-${version}-Windows-${target}.${ext}"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Veil-Setup-${version}-Windows.${ext}" },
+    "portable": { "artifactName": "Veil-${version}-Windows-portable.${ext}" },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "artifactName": "Veil-${version}-macOS.${ext}"
+    },
+    "linux": { "target": ["AppImage"], "icon": "assets/icon.png", "category": "Network", "artifactName": "Veil-${version}-Linux-${arch}.${ext}" }
+  }
+}

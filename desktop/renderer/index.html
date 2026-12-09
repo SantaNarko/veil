@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Veil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="drag"></div>
+<header>
+  <div class="brand"><img src="../assets/icon.png" alt=""><span>Veil</span></div>
+  <button class="icon-btn" id="openSettings" title="Settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+  </button>
+</header>
+
+<main>
+  <section class="hero" data-state="disconnected" id="hero">
+    <div class="glow"></div>
+    <button id="power" class="power" aria-label="Connect">
+      <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+    <h1 id="stateText">Not protected</h1>
+    <p id="subText">Tap to connect</p>
+    <p id="errorText" class="error" hidden></p>
+  </section>
+
+  <section class="stats">
+    <div><span class="label" data-t="down">Download</span><strong id="down">0 KB/s</strong></div>
+    <div><span class="label" data-t="up">Upload</span><strong id="up">0 KB/s</strong></div>
+    <div><span class="label" data-t="session">This session</span><strong id="session">0 MB</strong></div>
+  </section>
+
+  <button class="server-card" id="serverCard">
+    <div class="server-dot"></div>
+    <div class="server-info">
+      <span class="label" data-t="server">Server</span>
+      <strong id="serverName">No server yet</strong>
+      <small id="serverHost"></small>
+    </div>
+    <svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+  </button>
+</main>
+
+<!-- servers sheet -->
+<div class="sheet" id="serversSheet" hidden>
+  <div class="sheet-body">
+    <div class="sheet-head"><h2 data-t="servers">Servers</h2><button class="text-btn" data-close data-t="done">Done</button></div>
+    <ul id="serverList"></ul>
+    <button class="primary" id="addServerBtn" data-t="addServer">Add a server</button>
+  </div>
+</div>
+
+<!-- add server sheet -->
+<div class="sheet" id="addSheet" hidden>
+  <div class="sheet-body">
+    <div class="sheet-head"><h2 data-t="addServer">Add a server</h2><button class="text-btn" data-close data-t="cancel">Cancel</button></div>
+    <p class="hint" data-t="addHint">Open a WireGuard .conf file or a QR code picture, drop it here, or paste the config text.</p>
+    <label class="field"><span data-t="name">Name</span><input id="newName" placeholder="Home"></label>
+    <label class="field"><span data-t="config">Config</span><textarea id="newConfig" spellcheck="false" placeholder="[Interface]&#10;PrivateKey = …&#10;Address = 10.66.0.2/32&#10;&#10;[Peer]&#10;PublicKey = …&#10;Endpoint = …:51820&#10;AllowedIPs = 0.0.0.0/0"></textarea></label>
+    <p id="addError" class="error" hidden></p>
+    <div class="row">
+      <button class="secondary" id="openFileBtn" data-t="openFile">Open file or QR</button>
+      <button class="primary" id="saveServerBtn" data-t="save">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- settings sheet -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="sheet-body">
+    <div class="sheet-head"><h2 data-t="settings">Settings</h2><button class="text-btn" data-close data-t="done">Done</button></div>
+    <label class="field"><span data-t="language">Language</span>
+      <select id="langSelect"><option value="auto">Auto</option><option value="en">English</option><option value="lt">Lietuvių</option></select>
+    </label>
+    <div class="info-row"><span data-t="totalData">Data through Veil</span><strong id="totalData">0 MB</strong></div>
+    <div class="info-row"><span data-t="version">Version</span><strong id="version">1.0.0</strong></div>
+    <p class="hint" data-t="about">Veil is a free, open-source VPN app built on WireGuard. Your traffic goes encrypted through your own server.</p>
+    <a class="link" href="https://github.com/SantaNarko/veil" target="_blank">github.com/SantaNarko/veil</a>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<canvas id="qrCanvas" hidden></canvas>
+<script src="vendor/jsQR.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

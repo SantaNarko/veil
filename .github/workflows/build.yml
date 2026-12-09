@@ -1,0 +1,116 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to publish (for example v1.0.0). Leave empty for a test build."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the VPN helper
+        shell: bash
+        run: |
+          mkdir -p desktop/bin/win
+          cd daemon && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o ../desktop/bin/win/veild.exe .
+      - name: Get Wintun
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile wintun.zip
+          Expand-Archive wintun.zip -DestinationPath wintun
+          Copy-Item wintun/wintun/bin/amd64/wintun.dll desktop/bin/win/
+          Copy-Item wintun/wintun/LICENSE.txt desktop/bin/win/wintun-LICENSE.txt
+      - name: Build the app
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/dist/*.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the VPN helper (universal)
+        run: |
+          mkdir -p desktop/bin/mac
+          cd daemon
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/veild-arm64 .
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/veild-amd64 .
+          lipo -create -output ../desktop/bin/mac/veild /tmp/veild-arm64 /tmp/veild-amd64
+          chmod +x ../desktop/bin/mac/veild
+          codesign --force -s - ../desktop/bin/mac/veild
+      - name: Build the app
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npx electron-builder --mac --universal --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: desktop/dist/*.dmg
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build and test the VPN helper
+        run: |
+          mkdir -p desktop/bin/linux
+          cd daemon
+          go vet ./...
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../desktop/bin/linux/veild .
+          sudo bash ../tests/tunnel-test.sh ../desktop/bin/linux/veild
+      - name: Build the app
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: desktop/dist/*.AppImage
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release }}
+          name: Veil ${{ github.event.inputs.release }}
+          files: out/*
+          make_latest: true

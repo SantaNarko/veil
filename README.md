@@ -1,0 +1,96 @@
+<p align="center">
+  <img src="icon.png" width="120" alt="Veil icon">
+</p>
+
+<h1 align="center">Veil</h1>
+
+<p align="center">
+  A free, open-source VPN app for <b>Windows</b>, <b>macOS</b>, <b>Linux</b> and <b>Android</b>, built on WireGuard.<br>
+  Your internet traffic goes encrypted through <b>your own server</b>, not through a company you have to trust.
+</p>
+
+<p align="center">
+  <a href="https://github.com/SantaNarko/veil/releases/latest"><b>Download the latest version</b></a>
+</p>
+
+---
+
+## What it does
+
+- **One-tap connect**: a big power button with clear states (off, connecting, protected).
+- **Live stats**: download and upload speed, data used this session, time connected and total data through Veil.
+- **Several servers**: add as many as you like, rename them and switch between them. If you switch while connected,
+  Veil reconnects for you.
+- **Easy setup**: add a server by opening a WireGuard `.conf` file, opening or pasting a **QR code** picture, dropping
+  a file on the window, or pasting the config text. On Android you can scan the QR code with the camera.
+- **Tray / menu bar icon** on desktop, and a **Quick Settings tile** on Android to turn the VPN on and off.
+- **English and Lithuanian**.
+- **Private by design**: server configs are encrypted with the system's secure storage on desktop, and Veil has no
+  accounts, no tracking and no servers of its own.
+
+## Install
+
+| System | File |
+|---|---|
+| Windows 10/11 | `Veil-Setup-x.y.z-Windows.exe` (installer) or `Veil-x.y.z-Windows-portable.exe` |
+| macOS 12 or newer (Apple Silicon and Intel) | `Veil-x.y.z-macOS.dmg` |
+| Linux (x86_64) | `Veil-x.y.z-Linux-x86_64.AppImage` |
+| Android 7 or newer | `Veil-x.y.z-Android.apk` |
+| iPhone / iPad | Use the free official **WireGuard** app and scan the same QR code |
+
+Veil is not code-signed yet, so the first time you run it:
+
+- **Windows**: click **More info**, then **Run anyway**. Windows asks for administrator rights, because creating a VPN
+  adapter needs them.
+- **macOS**: right-click Veil.app and choose **Open**. When you connect, macOS asks for your password once per start.
+- **Android**: allow installing from your browser or file manager, then accept the VPN request the first time.
+
+## How it works
+
+```
+ Veil app  ──(local, token-protected API)──>  veild helper  ──>  WireGuard tunnel  ──>  your server  ──>  internet
+```
+
+- **veild** (`daemon/`) is a small Go program that uses [wireguard-go](https://git.zx2c4.com/wireguard-go) to create the
+  tunnel. On Windows it uses [Wintun](https://www.wintun.net) and sets routes and DNS through the Windows IP helper API,
+  on macOS it uses a `utun` interface, and on Linux a TUN device. All traffic is sent into the tunnel with two `/1` routes,
+  so the normal default route stays untouched and everything goes back to normal when you disconnect.
+- **The desktop app** (`desktop/`) is an Electron app. It starts `veild` with administrator rights and talks to it
+  over `127.0.0.1` with a random secret token.
+- **The Android app** (`android/`) uses the official WireGuard Android tunnel library and Android's VPN service.
+
+Every build runs an end-to-end test (`tests/tunnel-test.sh`): it starts a WireGuard server and the Veil helper in two
+separate network namespaces and checks that web traffic really goes through the tunnel and comes back when it stops.
+
+## Build it yourself
+
+```bash
+# helper
+cd daemon && go build -o ../desktop/bin/linux/veild .     # GOOS=windows / darwin for other systems
+# desktop app
+cd ../desktop && npm ci && npm start
+# Android app
+cd ../android && gradle assembleDebug
+```
+
+On Windows, put `wintun.dll` (from wintun.net) next to `veild.exe` in `desktop/bin/win/`.
+
+## Roadmap
+
+- **Veil Server**: a one-click server app for Windows to turn a home computer into your VPN server and create
+  QR codes for your devices.
+- **Ad and tracker blocker** built into the server's DNS.
+- Kill switch and auto-connect on untrusted Wi-Fi.
+
+## Credits
+
+- [WireGuard](https://www.wireguard.com) and wireguard-go, wireguard-windows and the WireGuard Android library (MIT / Apache 2.0)
+- [Wintun](https://www.wintun.net) (prebuilt binaries under the Wintun license)
+- [jsQR](https://github.com/cozmo/jsQR) (Apache 2.0) and [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) (Apache 2.0)
+- [Electron](https://www.electronjs.org) (MIT)
+
+"WireGuard" is a registered trademark of Jason A. Donenfeld. Veil is an independent project.
+
+## License
+
+[MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas
