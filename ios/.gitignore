@@ -1,3 +1,4 @@
 build/
 Payload/
 *.xcodeproj/
+vendor/

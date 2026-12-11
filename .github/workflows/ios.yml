@@ -23,6 +23,12 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version: "1.20.14", cache: false }
       - run: brew install xcodegen
+      - name: Get WireGuardKit (pinned) and update its package manifest for current Xcode
+        working-directory: ios
+        run: |
+          git clone -q https://github.com/WireGuard/wireguard-apple vendor/wireguard-apple
+          git -C vendor/wireguard-apple checkout -q 2fec12a6e1f6e3460b6ee483aa00ad29cddadab1
+          sed -i '' 's/swift-tools-version:5.3/swift-tools-version:5.5/' vendor/wireguard-apple/Package.swift
       - name: Generate the Xcode project
         working-directory: ios
         run: xcodegen generate
