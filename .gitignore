@@ -3,6 +3,7 @@ dist/
 desktop/bin/
 android/.gradle/
 android/build/
+!releases/*.apk
 android/app/build/
 android/local.properties
 android/app/release.jks
