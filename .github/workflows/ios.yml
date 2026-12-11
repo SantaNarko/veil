@@ -1,0 +1,52 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release tag to attach the .ipa to (for example v1.0.0). Leave empty for a test build."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # WireGuardKit's Go bridge patches the Go runtime; this Go version matches that patch.
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.20.14", cache: false }
+      - run: brew install xcodegen
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Veil.xcodeproj -scheme Veil -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+      - name: Package the .ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Veil.app Payload/
+          ls Payload/Veil.app/PlugIns
+          zip -qry ../Veil-1.0.0-iOS-unsigned.ipa Payload
+          ls -la ../Veil-1.0.0-iOS-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: Veil-1.0.0-iOS-unsigned.ipa
+      - name: Attach to the release
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.inputs.release }}" Veil-1.0.0-iOS-unsigned.ipa --clobber -R "${{ github.repository }}"
