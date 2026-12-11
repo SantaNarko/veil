@@ -30,8 +30,8 @@ jobs:
           git -C vendor/wireguard-apple checkout -q 2fec12a6e1f6e3460b6ee483aa00ad29cddadab1
           sed -i '' 's/swift-tools-version:5.3/swift-tools-version:5.5/' vendor/wireguard-apple/Package.swift
           # newer Xcode needs the basic integer types included explicitly
-          sed -i '' 's|^#include "key.h"|#include <sys/types.h>\
-#include "key.h"|' vendor/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h
+          H=vendor/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h
+          { echo '#include <sys/types.h>'; cat "$H"; } > "$H.new" && mv "$H.new" "$H"
           head -12 vendor/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h
       - name: Build the WireGuard Go library for iPhone
         working-directory: ios/vendor/wireguard-apple/Sources/WireGuardKitGo
