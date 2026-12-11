@@ -14,14 +14,6 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
 targets:
-  WireGuardGoBridge:
-    type: ""
-    platform: iOS
-    legacy:
-      toolPath: /usr/bin/make
-      arguments: "$(ACTION)"
-      workingDirectory: "$(PROJECT_DIR)/vendor/wireguard-apple/Sources/WireGuardKitGo"
-      passSettings: true
   Veil:
     type: application
     platform: iOS
@@ -71,7 +63,6 @@ targets:
       - path: PacketTunnel
       - path: Shared
     dependencies:
-      - target: WireGuardGoBridge
       - package: WireGuardKit
         product: WireGuardKit
     entitlements:
@@ -91,6 +82,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.santanarko.veil.tunnel
+        LIBRARY_SEARCH_PATHS: ["$(inherited)", "$(PROJECT_DIR)/build-go"]
 schemes:
   Veil:
     build:

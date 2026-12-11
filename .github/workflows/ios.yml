@@ -29,6 +29,15 @@ jobs:
           git clone -q https://github.com/WireGuard/wireguard-apple vendor/wireguard-apple
           git -C vendor/wireguard-apple checkout -q 2fec12a6e1f6e3460b6ee483aa00ad29cddadab1
           sed -i '' 's/swift-tools-version:5.3/swift-tools-version:5.5/' vendor/wireguard-apple/Package.swift
+      - name: Build the WireGuard Go library for iPhone
+        working-directory: ios/vendor/wireguard-apple/Sources/WireGuardKitGo
+        run: |
+          make PLATFORM_NAME=iphoneos ARCHS=arm64 \
+            SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" \
+            DEPLOYMENT_TARGET_CLANG_FLAG_NAME=miphoneos-version-min \
+            DEPLOYMENT_TARGET_CLANG_ENV_NAME=IPHONEOS_DEPLOYMENT_TARGET IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CONFIGURATION_BUILD_DIR="$GITHUB_WORKSPACE/ios/build-go" CONFIGURATION_TEMP_DIR="$RUNNER_TEMP/wg-tmp"
+          ls -la "$GITHUB_WORKSPACE/ios/build-go"
       - name: Generate the Xcode project
         working-directory: ios
         run: xcodegen generate
@@ -38,7 +47,8 @@ jobs:
           set -o pipefail
           xcodebuild -project Veil.xcodeproj -scheme Veil -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || { grep -E "error:|warning: unable|Undefined" build.log | sort -u | head -60; tail -40 build.log; exit 1; }
+          tail -5 build.log
       - name: Package the .ipa
         working-directory: ios
         run: |
