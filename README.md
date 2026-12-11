@@ -45,6 +45,20 @@ Veil is not code-signed yet, so the first time you run it:
 - **macOS**: right-click Veil.app and choose **Open**. When you connect, macOS asks for your password once per start.
 - **Android**: allow installing from your browser or file manager, then accept the VPN request the first time.
 
+## Veil Server: your own VPN server at home
+
+`VeilServer-Windows.exe` turns a Windows computer at home into the VPN server.
+
+1. Run it. A page opens in your browser at `http://127.0.0.1:51821`.
+2. Veil Server asks your router to open UDP port 51820 (UPnP). If the router does not allow that, the page shows
+   exactly which port-forwarding rule to add.
+3. Press **Add device**, give it a name and scan the QR code with the Veil app (or the WireGuard app on iPhone).
+
+It runs WireGuard fully in user space and re-creates each connection from the computer with normal sockets, so it needs
+no administrator rights, no extra network adapter and no Windows NAT settings. It also has its own DNS forwarder
+(where the ad blocker plugs in), notices when your public IP changes, and can start together with Windows.
+The dashboard only listens on `127.0.0.1` and every request needs a secret token embedded in the page.
+
 ## How it works
 
 ```
@@ -77,8 +91,6 @@ On Windows, put `wintun.dll` (from wintun.net) next to `veild.exe` in `desktop/b
 
 ## Roadmap
 
-- **Veil Server**: a one-click server app for Windows to turn a home computer into your VPN server and create
-  QR codes for your devices.
 - **Ad and tracker blocker** built into the server's DNS.
 - Kill switch and auto-connect on untrusted Wi-Fi.
 

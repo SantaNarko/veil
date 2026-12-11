@@ -19,9 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+        with: { go-version: "1.26", cache-dependency-path: "**/go.sum" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Build Veil Server
+        shell: bash
+        working-directory: server
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o ../desktop/dist-server/VeilServer-Windows.exe .
       - name: Build the VPN helper
         shell: bash
         run: |
@@ -44,13 +50,14 @@ jobs:
           name: windows
           path: |
             desktop/dist/*.exe
+            desktop/dist-server/*.exe
 
   macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+        with: { go-version: "1.26", cache-dependency-path: "**/go.sum" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Build the VPN helper (universal)
@@ -79,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version: "1.24", cache-dependency-path: daemon/go.sum }
+        with: { go-version: "1.26", cache-dependency-path: "**/go.sum" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Build and test the VPN helper
@@ -91,6 +98,7 @@ jobs:
           GOOS=darwin go vet ./...
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../desktop/bin/linux/veild .
           sudo bash ../tests/tunnel-test.sh ../desktop/bin/linux/veild
+          cd ../server && go vet ./... && CGO_ENABLED=0 go build -o /tmp/veil-server . && cd .. && sudo bash tests/server-test.sh /tmp/veil-server desktop/bin/linux/veild
       - name: Build the app
         working-directory: desktop
         run: |

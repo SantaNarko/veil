@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="veil-token" content="__VEIL_TOKEN__">
+<title>Veil Server</title>
+<link rel="icon" href="icon.png">
+<style>
+:root { --bg:#0b0d14; --card:#141826; --card2:#1b2032; --line:#262c42; --text:#eef1fa; --muted:#8b93ad; --accent:#5b8cff; --on:#2fe39a; --warn:#ffb547; --bad:#ff5d6c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(120% 70% at 50% 0%, #161b2e, var(--bg) 60%); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", system-ui, Roboto, sans-serif; min-height: 100vh; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 26px 22px 60px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+header img { width: 40px; height: 40px; border-radius: 10px; }
+header h1 { margin: 0; font-size: 22px; }
+header .sub { color: var(--muted); font-size: 13px; }
+header .right { margin-left: auto; display: flex; gap: 8px; }
+.btn { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; font: inherit; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { filter: brightness(1.15); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.danger { color: var(--bad); }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.stat .val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--muted); margin-right: 6px; }
+.dot.on { background: var(--on); box-shadow: 0 0 10px var(--on); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
+.notice { border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; border: 1px solid; }
+.notice.warn { background: rgba(255,181,71,.08); border-color: rgba(255,181,71,.35); }
+.notice.ok { background: rgba(47,227,154,.07); border-color: rgba(47,227,154,.3); }
+.notice b { display: block; margin-bottom: 4px; }
+.notice ol { margin: 6px 0 0; padding-left: 20px; }
+code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-family: ui-monospace, Consolas, monospace; }
+h2 { font-size: 16px; margin: 0; }
+.section-head { display: flex; align-items: center; margin: 22px 0 10px; }
+.section-head .btn { margin-left: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 10px; }
+td { padding: 12px 10px; border-top: 1px solid var(--line); }
+td.actions { text-align: right; white-space: nowrap; }
+.empty { text-align: center; color: var(--muted); padding: 30px; }
+.modal { position: fixed; inset: 0; background: rgba(5,6,10,.7); display: none; align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+.modal.on { display: flex; }
+.dialog { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; width: 440px; max-width: 100%; max-height: 92vh; overflow: auto; }
+.dialog h3 { margin: 0 0 12px; }
+.dialog input[type=text] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; outline: none; }
+.dialog input[type=text]:focus { border-color: var(--accent); }
+.qr { background: #fff; border-radius: 14px; padding: 12px; display: block; margin: 8px auto 12px; width: 300px; max-width: 100%; }
+.row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 13px; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.setting:first-of-type { border-top: 0; }
+.setting small { display: block; color: var(--muted); }
+.switch { position: relative; width: 44px; height: 26px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 13px; transition: .2s; cursor: pointer; }
+.switch span::after { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #262c42; padding: 10px 16px; border-radius: 12px; display: none; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon.png" alt="">
+    <div><h1>Veil Server</h1><div class="sub" id="subline"></div></div>
+    <div class="right">
+      <button class="btn" id="langBtn">LT</button>
+      <button class="btn" id="settingsBtn" data-t="Settings">Settings</button>
+    </div>
+  </header>
+
+  <div id="notice"></div>
+
+  <div class="grid">
+    <div class="card stat"><div class="label" data-t="Status">Status</div><div class="val" id="stState">–</div></div>
+    <div class="card stat"><div class="label" data-t="Devices online">Devices online</div><div class="val" id="stOnline">–</div></div>
+    <div class="card stat"><div class="label" data-t="Data">Data</div><div class="val" id="stData">–</div></div>
+    <div class="card stat"><div class="label" data-t="Address">Address</div><div class="val" id="stAddr" style="font-size:15px">–</div></div>
+  </div>
+
+  <div class="section-head"><h2 data-t="Devices">Devices</h2><button class="btn primary" id="addBtn">＋ <span data-t="Add device">Add device</span></button></div>
+  <div class="card" style="padding:4px 8px">
+    <table>
+      <thead><tr><th data-t="Name">Name</th><th class="hide-sm" data-t="VPN address">VPN address</th><th data-t="Last seen">Last seen</th><th class="hide-sm" data-t="Data">Data</th><th></th></tr></thead>
+      <tbody id="peers"></tbody>
+    </table>
+  </div>
+  <p class="hint" style="margin-top:18px" data-t="footer">Phones and computers connect with the Veil app (Android, Windows, Mac) or the free WireGuard app (iPhone). Keep this computer on and connected to the internet.</p>
+</div>
+
+<div class="modal" id="addModal"><div class="dialog">
+  <h3 data-t="Add a device">Add a device</h3>
+  <p class="hint" data-t="addHint">Give it a name you will recognise, for example “Vakaris phone”.</p>
+  <input type="text" id="newName" maxlength="40">
+  <div class="row"><button class="btn" data-close data-t="Cancel">Cancel</button><button class="btn primary" id="createBtn" data-t="Create">Create</button></div>
+</div></div>
+
+<div class="modal" id="qrModal"><div class="dialog">
+  <h3 id="qrTitle"></h3>
+  <p class="hint" data-t="qrHint">Open the Veil app (or WireGuard on iPhone), choose “Add a server”, then scan this code. On a computer, download the file and open it in Veil.</p>
+  <img class="qr" id="qrImg" alt="QR code">
+  <div class="row">
+    <button class="btn" id="copyBtn" data-t="Copy text">Copy text</button>
+    <a class="btn" id="dlBtn" data-t="Download .conf">Download .conf</a>
+    <button class="btn primary" data-close data-t="Done">Done</button>
+  </div>
+</div></div>
+
+<div class="modal" id="setModal"><div class="dialog">
+  <h3 data-t="Settings">Settings</h3>
+  <div class="setting"><div><span data-t="Start with Windows">Start with Windows</span><small data-t="autostartHint">Veil Server starts quietly when you log in.</small></div><label class="switch"><input type="checkbox" id="setAutostart"><span></span></label></div>
+  <div class="setting"><div><span data-t="Open the port automatically (UPnP)">Open the port automatically (UPnP)</span><small data-t="upnpHint">Asks your router to forward the VPN port to this computer.</small></div><label class="switch"><input type="checkbox" id="setUpnp"><span></span></label></div>
+  <div class="setting" style="display:block"><div><span data-t="Server address for devices">Server address for devices</span><small data-t="hostHint">Leave empty to use your public IP automatically. You can put a dynamic DNS name here.</small></div>
+    <input type="text" id="setHost" placeholder="example.duckdns.org" style="margin-top:8px"></div>
+  <div class="row">
+    <button class="btn danger" id="quitBtn" data-t="Stop server">Stop server</button>
+    <button class="btn primary" id="saveSet" data-t="Save">Save</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
