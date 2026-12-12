@@ -2,6 +2,7 @@ package main
 
 import (
 	"net"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,74 @@ type DNSProxy struct {
 	blocked   map[string]bool
 	Queries   atomic.Int64
 	Blocked   atomic.Int64
+	// Policy says whether blocking is on for the device with this VPN address.
+	Policy func(ip string) bool
+
+	logMu sync.Mutex
+	log   [800]QueryEntry
+	logN  int
+	top   map[string]int
+}
+
+type QueryEntry struct {
+	T       int64  `json:"t"`
+	IP      string `json:"ip"`
+	Name    string `json:"name"`
+	Blocked bool   `json:"blocked"`
+}
+
+func (d *DNSProxy) record(ip, name string, blocked bool) {
+	d.logMu.Lock()
+	defer d.logMu.Unlock()
+	d.log[d.logN%len(d.log)] = QueryEntry{T: time.Now().Unix(), IP: ip, Name: name, Blocked: blocked}
+	d.logN++
+	if blocked {
+		if d.top == nil || len(d.top) > 20000 {
+			d.top = map[string]int{}
+		}
+		d.top[name]++
+	}
+}
+
+// Recent returns the newest queries first (optionally only for one device).
+func (d *DNSProxy) Recent(ip string, limit int) []QueryEntry {
+	d.logMu.Lock()
+	defer d.logMu.Unlock()
+	out := []QueryEntry{}
+	for i := 0; i < len(d.log) && i < d.logN && len(out) < limit; i++ {
+		e := d.log[(d.logN-1-i)%len(d.log)]
+		if ip == "" || e.IP == ip {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+type TopEntry struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+func (d *DNSProxy) TopBlocked(n int) []TopEntry {
+	d.logMu.Lock()
+	out := make([]TopEntry, 0, len(d.top))
+	for k, v := range d.top {
+		out = append(out, TopEntry{k, v})
+	}
+	d.logMu.Unlock()
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Count > out[j].Count || (out[i].Count == out[j].Count && out[i].Name < out[j].Name)
+	})
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
+}
+
+func (d *DNSProxy) BlockedCount() int {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return len(d.blocked)
 }
 
 func (d *DNSProxy) SetBlocklist(domains []string) {
@@ -115,10 +184,16 @@ func (d *DNSProxy) serveConn(c net.Conn) {
 		d.Queries.Add(1)
 		go func() {
 			name, end := questionName(q)
-			if name != "" && d.isBlocked(name) {
+			ip, _, _ := net.SplitHostPort(c.RemoteAddr().String())
+			on := d.Policy == nil || d.Policy(ip)
+			if name != "" && on && d.isBlocked(name) {
 				d.Blocked.Add(1)
+				d.record(ip, strings.ToLower(strings.TrimSuffix(name, ".")), true)
 				c.Write(nxdomain(q, end))
 				return
+			}
+			if name != "" {
+				d.record(ip, strings.ToLower(strings.TrimSuffix(name, ".")), false)
 			}
 			if r := d.exchange(q); r != nil {
 				c.Write(r)

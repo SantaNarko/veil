@@ -20,6 +20,13 @@ const LT = {
   'portStep1': 'Atidaryk routerio puslapį', 'portStep2': 'Rask „Port Forwarding“ arba „NAT“ (Zyxel: Network Setting → NAT).',
   'portStep3': 'Pridėk taisyklę: protokolas UDP, išorinis ir vidinis portas', 'portStep4': 'vidinis IP (šis kompiuteris)', 'portStep5': 'Išsaugok. Tada telefone išjunk Wi-Fi ir pabandyk prisijungti per mobilųjį internetą.',
   'noIp': 'Nepavyko nustatyti viešo IP. Patikrink interneto ryšį.', 'uptime': 'veikia nuo', 'version': 'versija',
+  'Ad blocker': 'Reklamų blokatorius', 'ads and trackers blocked': 'užblokuota reklamų ir sekiklių', 'Block lists': 'Blokavimo sąrašai', 'Update lists now': 'Atnaujinti sąrašus dabar',
+  'Add a list…': 'Pridėti sąrašą…', 'Most blocked': 'Dažniausiai blokuojama', 'Always allow (one site per line)': 'Visada leisti (po vieną svetainę eilutėje)',
+  'Always block (one site per line)': 'Visada blokuoti (po vieną svetainę eilutėje)', 'Save lists': 'Išsaugoti sąrašus', 'abOn': 'Įjungtas visiems įrenginiams', 'abOff': 'Išjungtas',
+  'abSub': 'blokuojamų adresų', 'abLoading': 'atsisiunčiami sąrašai…', 'names': 'adresų', 'updated': 'atnaujinta', 'nothingYet': 'Kol kas nieko neužblokuota.',
+  'Ads': 'Blokuoti reklamas', 'Usage': 'Duomenys', 'Activity': 'Veikla', 'usageInfo': 'Per 30 dienų', 'received': 'gauta', 'sent': 'išsiųsta', 'today': 'šiandien', 'total': 'iš viso',
+  'actHint': 'Paskutinės svetainės, kurias įrenginys bandė pasiekti. Raudonos – užblokuotos.', 'blocked': 'užblokuota', 'listUrl': 'Sąrašo adresas (hosts arba domenų sąrašas):',
+  'adsOffFor': 'Reklamų blokavimas išjungtas šiam įrenginiui',
 };
 let lang = (localStorage.getItem('lang') || (navigator.language || '').slice(0, 2)) === 'lt' ? 'lt' : 'en';
 const t = (k) => (lang === 'lt' ? LT[k] : null) || ({
@@ -34,6 +41,9 @@ const t = (k) => (lang === 'lt' ? LT[k] : null) || ({
   portStep1: 'Open your router page', portStep2: 'Find “Port Forwarding” or “NAT” (Zyxel: Network Setting → NAT).',
   portStep3: 'Add a rule: protocol UDP, external and internal port', portStep4: 'internal IP (this computer)', portStep5: 'Save. Then turn off Wi-Fi on your phone and try to connect over mobile data.',
   noIp: 'Could not find your public IP. Check the internet connection.', uptime: 'running since', version: 'version',
+  abOn: 'On for all devices', abOff: 'Off', abSub: 'blocked addresses', abLoading: 'downloading lists…', names: 'names', updated: 'updated', nothingYet: 'Nothing blocked yet.',
+  usageInfo: 'Last 30 days', actHint: 'The latest sites this device looked up. Red ones were blocked.', listUrl: 'List address (hosts file or a list of domains):',
+  adsOffFor: 'Ad blocking is off for this device',
 }[k]) || k;
 
 function applyLang() {
@@ -87,8 +97,11 @@ async function refresh() {
     <td><span class="dot ${p.online ? 'on' : ''}"></span>${esc(p.name)}${p.enabled ? '' : ` <span class="hint">(${t('paused')})</span>`}</td>
     <td class="hide-sm"><code>${p.address}</code></td>
     <td>${p.online ? t('online') : ago(p.handshake)}</td>
-    <td class="hide-sm">${bytes(p.rx + p.tx)}</td>
+    <td class="hide-sm">${bytes(p.totalRx + p.totalTx)}<div class="hint">${t('today')} ${bytes(p.today[0] + p.today[1])}</div></td>
     <td class="actions">
+      <span class="adsw" title="${t('Ad blocker')}">${t('Ads')}<label class="switch"><input type="checkbox" data-ad="${p.publicKey}" ${p.adBlock ? 'checked' : ''} ${s.adBlock ? '' : 'disabled'}><span></span></label></span>
+      <button class="btn mini" data-usage="${p.publicKey}">${t('Usage')}</button>
+      <button class="btn mini" data-act="${p.publicKey}">${t('Activity')}</button>
       <button class="btn" data-qr="${p.publicKey}">${t('Show QR')}</button>
       <button class="btn" data-toggle="${p.publicKey}" data-en="${p.enabled}">${p.enabled ? t('Pause') : t('Resume')}</button>
       <button class="btn danger" data-rm="${p.publicKey}">${t('Remove')}</button>
@@ -99,6 +112,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button,a');
   if (!b) return;
   if (b.dataset.qr) return showQR(b.dataset.qr);
+  if (b.dataset.usage) return showUsage(b.dataset.usage);
+  if (b.dataset.act) return showActivity(b.dataset.act);
   if (b.dataset.rm) { if (confirm(t('confirmRemove'))) { await api('/api/peers/remove?key=' + encodeURIComponent(b.dataset.rm), {}); refresh(); } return; }
   if (b.dataset.toggle) { await api('/api/peers/update', { Key: b.dataset.toggle, Enabled: b.dataset.en !== 'true' }); refresh(); return; }
   if (b.hasAttribute('data-close')) document.querySelectorAll('.modal').forEach((m) => m.classList.remove('on'));
@@ -148,5 +163,62 @@ $('quitBtn').onclick = async () => {
   document.body.innerHTML = `<div class="wrap"><h1 style="margin-top:80px;text-align:center">${t('Stopped')}</h1></div>`;
 };
 
+document.addEventListener('change', async (e) => {
+  const k = e.target.dataset && e.target.dataset.ad;
+  if (!k) return;
+  await api('/api/peers/update', { Key: k, AdBlock: e.target.checked });
+  if (!e.target.checked) toast(t('adsOffFor'));
+  refresh();
+});
+
+// ---- ad blocker
+let abDirty = false;
+async function refreshAds(force) {
+  let a;
+  try { a = await api('/api/adblock'); } catch { return; }
+  $('abOn').checked = a.enabled;
+  $('abState').textContent = a.enabled ? t('abOn') : t('abOff');
+  $('abSub').textContent = a.loading ? t('abLoading') : `${a.total.toLocaleString()} ${t('abSub')}`;
+  $('abBlocked').textContent = a.blocked.toLocaleString();
+  $('abLists').innerHTML = a.lists.map((l) => `<div class="ab-item"><label class="switch"><input type="checkbox" data-list="${esc(l.url)}" ${l.on ? 'checked' : ''}><span></span></label>
+    <div class="grow"><b>${esc(l.name)}</b><small>${l.on ? (l.error ? `<span class="err">${esc(l.error)}</span>` : `${(l.count || 0).toLocaleString()} ${t('names')} · ${t('updated')} ${l.updated ? new Date(l.updated * 1000).toLocaleDateString(lang === 'lt' ? 'lt-LT' : undefined) : '–'}`) : esc(l.url)}</small></div></div>`).join('');
+  $('abTop').innerHTML = a.top.length ? a.top.map((x) => `<li><code>${esc(x.name)}</code><span>${x.count}</span></li>`).join('') : `<li class="hint">${t('nothingYet')}</li>`;
+  if (!abDirty || force) { $('abAllow').value = (a.allow || []).join('\n'); $('abDeny').value = (a.deny || []).join('\n'); abDirty = false; }
+}
+$('abAllow').oninput = $('abDeny').oninput = () => (abDirty = true);
+$('abOn').onchange = async () => { await api('/api/adblock', { Enabled: $('abOn').checked }); refreshAds(); refresh(); };
+$('abLists').addEventListener('change', async (e) => {
+  if (!e.target.dataset.list) return;
+  const lists = [...document.querySelectorAll('[data-list]')].map((x) => ({ url: x.dataset.list, on: x.checked }));
+  await api('/api/adblock', { Lists: lists });
+  setTimeout(refreshAds, 400);
+});
+$('abRefresh').onclick = async () => { await api('/api/adblock/refresh', {}); toast(t('abLoading')); setTimeout(refreshAds, 1500); };
+$('abAddList').onclick = async () => { const u = prompt(t('listUrl'), 'https://'); if (u && /^https?:\/\/./.test(u)) { await api('/api/adblock', { AddURL: u.trim() }); setTimeout(refreshAds, 800); } };
+$('abSave').onclick = async () => {
+  const lines = (id) => $(id).value.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  await api('/api/adblock', { Allow: lines('abAllow'), Deny: lines('abDeny') });
+  abDirty = false; toast(t('Saved')); setTimeout(() => refreshAds(true), 600);
+};
+
+async function showUsage(key) {
+  const u = await api('/api/usage?key=' + encodeURIComponent(key));
+  $('usageTitle').textContent = `${u.name} · ${t('Usage')}`;
+  const max = Math.max(1, ...u.days.map((d) => d.rx + d.tx));
+  $('usageChart').innerHTML = u.days.map((d) => `<div class="b" title="${d.day}: ↓ ${bytes(d.rx)} ↑ ${bytes(d.tx)}"><div class="rx" style="height:${(d.rx / max) * 140}px"></div><div class="tx" style="height:${(d.tx / max) * 140}px"></div></div>`).join('');
+  const sum = u.days.reduce((a, d) => [a[0] + d.rx, a[1] + d.tx], [0, 0]);
+  $('usageInfo').innerHTML = `${t('usageInfo')}: ↓ ${t('received')} <b>${bytes(sum[0])}</b> · ↑ ${t('sent')} <b>${bytes(sum[1])}</b> &nbsp;·&nbsp; ${t('total')} ${bytes(u.totalRx + u.totalTx)}`;
+  $('usageModal').classList.add('on');
+}
+async function showActivity(key) {
+  const p = last.peers.find((x) => x.publicKey === key);
+  $('actTitle').textContent = `${p ? p.name : ''} · ${t('Activity')}`;
+  const a = await api('/api/activity?key=' + encodeURIComponent(key));
+  $('actLog').innerHTML = a.recent.length ? a.recent.map((e) => `<div class="${e.blocked ? 'bl' : ''}"><time>${new Date(e.t * 1000).toLocaleTimeString(lang === 'lt' ? 'lt-LT' : undefined)}</time><span>${esc(e.name)}${e.blocked ? ` · ${t('blocked')}` : ''}</span></div>`).join('') : `<div class="hint">${t('nothingYet')}</div>`;
+  $('actModal').classList.add('on');
+}
+
 applyLang();
+refreshAds(true);
 setInterval(refresh, 3000);
+setInterval(refreshAds, 5000);

@@ -1,7 +1,7 @@
 {
   "name": "veil",
   "productName": "Veil",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Veil: a free, open-source WireGuard VPN app for Windows, macOS and Linux",
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",

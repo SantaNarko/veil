@@ -33,7 +33,7 @@ import (
 	"golang.zx2c4.com/wireguard/device"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
 func sprintf(f string, a ...any) string { return fmt.Sprintf(f, a...) }
 
@@ -48,18 +48,28 @@ type Peer struct {
 	Address    string    `json:"address"`
 	Created    time.Time `json:"created"`
 	Enabled    bool      `json:"enabled"`
+	// AdBlock: nil means "follow the server setting", false turns blocking off for this device
+	AdBlock *bool `json:"adBlock,omitempty"`
+	TotalRx int64 `json:"totalRx,omitempty"`
+	TotalTx int64 `json:"totalTx,omitempty"`
+	// Usage per day: "2026-12-12" -> [received, sent] bytes (kept for 62 days)
+	Usage map[string][2]int64 `json:"usage,omitempty"`
 }
 
 type Config struct {
-	PrivateKey   string   `json:"privateKey"`
-	PublicKey    string   `json:"publicKey"`
-	Port         int      `json:"port"`
-	Subnet       string   `json:"subnet"` // e.g. 10.66.0.0/24
-	PublicHost   string   `json:"publicHost,omitempty"`
-	AutoHost     bool     `json:"autoHost"`
-	UPnP         bool     `json:"upnp"`
-	DNSUpstreams []string `json:"dnsUpstreams"`
-	Peers        []*Peer  `json:"peers"`
+	PrivateKey   string      `json:"privateKey"`
+	PublicKey    string      `json:"publicKey"`
+	Port         int         `json:"port"`
+	Subnet       string      `json:"subnet"` // e.g. 10.66.0.0/24
+	PublicHost   string      `json:"publicHost,omitempty"`
+	AutoHost     bool        `json:"autoHost"`
+	UPnP         bool        `json:"upnp"`
+	DNSUpstreams []string    `json:"dnsUpstreams"`
+	Peers        []*Peer     `json:"peers"`
+	AdBlock      bool        `json:"adBlock"`
+	BlockLists   []BlockList `json:"blockLists"`
+	Allow        []string    `json:"allow"`
+	Deny         []string    `json:"deny"`
 }
 
 func genKeyPair() (priv, pub string) {
@@ -94,7 +104,7 @@ func loadConfig() (*Config, error) {
 	if os.IsNotExist(err) {
 		priv, pub := genKeyPair()
 		c := &Config{PrivateKey: priv, PublicKey: pub, Port: 51820, Subnet: "10.66.0.0/24", AutoHost: true, UPnP: true,
-			DNSUpstreams: []string{"1.1.1.1:53", "8.8.8.8:53"}}
+			DNSUpstreams: []string{"1.1.1.1:53", "8.8.8.8:53"}, AdBlock: true, BlockLists: append([]BlockList(nil), defaultLists...)}
 		return c, saveConfig(c)
 	}
 	if err != nil {
@@ -119,6 +129,9 @@ func loadConfig() (*Config, error) {
 	}
 	if len(c.DNSUpstreams) == 0 {
 		c.DNSUpstreams = []string{"1.1.1.1:53", "8.8.8.8:53"}
+	}
+	if c.BlockLists == nil {
+		c.BlockLists = append([]BlockList(nil), defaultLists...)
 	}
 	return c, nil
 }
@@ -147,12 +160,119 @@ type Server struct {
 	publicIP  string
 	upnpState string // "", "ok", "failed: ..."
 	lanIP     string
+
+	blocker  *Blocker
+	reloadCh chan bool // true = download fresh lists
+	lastRx   map[string]int64
+	lastTx   map[string]int64
+}
+
+// ---------------------------------------------------------------- ad blocker
+func (s *Server) adPolicy(ip string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.cfg.AdBlock {
+		return false
+	}
+	for _, p := range s.cfg.Peers {
+		if p.Address == ip {
+			return p.AdBlock == nil || *p.AdBlock
+		}
+	}
+	return true
+}
+
+func (s *Server) blockLoop() {
+	load := func(fetch bool) {
+		s.mu.Lock()
+		lists := append([]BlockList(nil), s.cfg.BlockLists...)
+		deny, allow := append([]string(nil), s.cfg.Deny...), append([]string(nil), s.cfg.Allow...)
+		s.mu.Unlock()
+		set := s.blocker.Load(lists, deny, allow, fetch, 24*time.Hour)
+		domains := make([]string, 0, len(set))
+		for d := range set {
+			domains = append(domains, d)
+		}
+		s.dns.SetBlocklist(domains)
+		log.Printf("ad blocker: %d blocked names", len(domains))
+	}
+	load(false) // start with what is on disk, right away
+	load(true)
+	tick := time.NewTicker(6 * time.Hour)
+	for {
+		select {
+		case fetch := <-s.reloadCh:
+			load(fetch)
+		case <-tick.C:
+			load(true) // only lists older than a day are downloaded again
+		}
+	}
+}
+
+// ---------------------------------------------------------------- data usage
+func (s *Server) usageLoop() {
+	tick := time.NewTicker(time.Minute)
+	saves := 0
+	for range tick.C {
+		s.trackUsage()
+		saves++
+		if saves%5 == 0 {
+			s.mu.Lock()
+			saveConfig(s.cfg)
+			s.mu.Unlock()
+		}
+	}
+}
+
+func (s *Server) trackUsage() {
+	st := s.stats()
+	day := time.Now().Format("2006-01-02")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastRx == nil {
+		s.lastRx, s.lastTx = map[string]int64{}, map[string]int64{}
+	}
+	cutoff := time.Now().AddDate(0, 0, -62).Format("2006-01-02")
+	for _, p := range s.cfg.Peers {
+		x := st[p.PublicKey]
+		if x == nil {
+			continue
+		}
+		drx, dtx := x.rx-s.lastRx[p.PublicKey], x.tx-s.lastTx[p.PublicKey]
+		if drx < 0 { // counters started again (peer re-added)
+			drx = x.rx
+		}
+		if dtx < 0 {
+			dtx = x.tx
+		}
+		s.lastRx[p.PublicKey], s.lastTx[p.PublicKey] = x.rx, x.tx
+		if drx == 0 && dtx == 0 {
+			continue
+		}
+		p.TotalRx += drx
+		p.TotalTx += dtx
+		if p.Usage == nil {
+			p.Usage = map[string][2]int64{}
+		}
+		u := p.Usage[day]
+		u[0] += drx
+		u[1] += dtx
+		p.Usage[day] = u
+		for k := range p.Usage {
+			if k < cutoff {
+				delete(p.Usage, k)
+			}
+		}
+	}
 }
 
 func (s *Server) start() error {
 	s.prefix = netip.MustParsePrefix(s.cfg.Subnet)
 	s.serverIP = s.prefix.Addr().Next()
 	s.dns = &DNSProxy{Upstreams: s.cfg.DNSUpstreams}
+	s.dns.Policy = s.adPolicy
+	s.blocker = newBlocker()
+	s.reloadCh = make(chan bool, 4)
 	t, err := newExitTun(s.serverIP, 1420, s.dns)
 	if err != nil {
 		return err
@@ -329,16 +449,20 @@ func (s *Server) watchNetwork() {
 
 // ---------------------------------------------------------------- web dashboard
 type peerView struct {
-	Name      string `json:"name"`
-	PublicKey string `json:"publicKey"`
-	Address   string `json:"address"`
-	Enabled   bool   `json:"enabled"`
-	Online    bool   `json:"online"`
-	Handshake int64  `json:"handshake"`
-	Rx        int64  `json:"rx"`
-	Tx        int64  `json:"tx"`
-	Endpoint  string `json:"endpoint"`
-	Created   int64  `json:"created"`
+	Name      string   `json:"name"`
+	PublicKey string   `json:"publicKey"`
+	Address   string   `json:"address"`
+	Enabled   bool     `json:"enabled"`
+	Online    bool     `json:"online"`
+	Handshake int64    `json:"handshake"`
+	Rx        int64    `json:"rx"`
+	Tx        int64    `json:"tx"`
+	Endpoint  string   `json:"endpoint"`
+	Created   int64    `json:"created"`
+	AdBlock   bool     `json:"adBlock"`
+	TotalRx   int64    `json:"totalRx"`
+	TotalTx   int64    `json:"totalTx"`
+	Today     [2]int64 `json:"today"`
 }
 
 func (s *Server) handler(token string) http.Handler {
@@ -362,7 +486,10 @@ func (s *Server) handler(token string) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	jsonOut := func(w http.ResponseWriter, v any) { w.Header().Set("Content-Type", "application/json"); json.NewEncoder(w).Encode(v) }
+	jsonOut := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(v)
+	}
 	api := func(path string, fn http.HandlerFunc) {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			// only the page we served may call the API
@@ -382,7 +509,8 @@ func (s *Server) handler(token string) http.Handler {
 		var totalRx, totalTx int64
 		online := 0
 		for _, p := range s.cfg.Peers {
-			v := peerView{Name: p.Name, PublicKey: p.PublicKey, Address: p.Address, Enabled: p.Enabled, Created: p.Created.Unix()}
+			v := peerView{Name: p.Name, PublicKey: p.PublicKey, Address: p.Address, Enabled: p.Enabled, Created: p.Created.Unix(),
+				AdBlock: p.AdBlock == nil || *p.AdBlock, TotalRx: p.TotalRx, TotalTx: p.TotalTx, Today: p.Usage[time.Now().Format("2006-01-02")]}
 			if x := st[p.PublicKey]; x != nil {
 				v.Rx, v.Tx, v.Handshake, v.Endpoint = x.rx, x.tx, x.handshake, x.endpoint
 				v.Online = x.handshake > 0 && time.Since(time.Unix(x.handshake, 0)) < 3*time.Minute
@@ -399,7 +527,7 @@ func (s *Server) handler(token string) http.Handler {
 			"version": version, "port": s.cfg.Port, "publicIP": s.publicIP, "lanIP": s.lanIP, "host": s.endpointHost(),
 			"publicHost": s.cfg.PublicHost, "autoHost": s.cfg.AutoHost, "upnp": s.cfg.UPnP, "upnpState": s.upnpState,
 			"since": s.started.Unix(), "peers": peers, "online": online, "rx": totalRx, "tx": totalTx,
-			"dnsQueries": s.dns.Queries.Load(), "dnsBlocked": s.dns.Blocked.Load(),
+			"dnsQueries": s.dns.Queries.Load(), "dnsBlocked": s.dns.Blocked.Load(), "adBlock": s.cfg.AdBlock, "blockedNames": s.dns.BlockedCount(),
 			"tcp": s.tun.ActiveTCP.Load(), "udp": s.tun.ActiveUDP.Load(), "autostart": autostartEnabled(),
 			"platform": platformName(),
 		})
@@ -459,6 +587,7 @@ func (s *Server) handler(token string) http.Handler {
 			Key     string
 			Name    *string
 			Enabled *bool
+			AdBlock *bool
 		}
 		json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req)
 		s.mu.Lock()
@@ -474,7 +603,19 @@ func (s *Server) handler(token string) http.Handler {
 		if req.Enabled != nil {
 			p.Enabled = *req.Enabled
 		}
-		s.applyPeers()
+		if req.AdBlock != nil {
+			if *req.AdBlock {
+				p.AdBlock = nil
+			} else {
+				f := false
+				p.AdBlock = &f
+			}
+		}
+		if req.Enabled != nil {
+			s.applyPeers() // only a pause or resume changes the tunnel itself
+		} else {
+			saveConfig(s.cfg)
+		}
 		jsonOut(w, map[string]bool{"ok": true})
 	})
 	api("/api/peers/config", func(w http.ResponseWriter, r *http.Request) {
@@ -549,6 +690,110 @@ func (s *Server) handler(token string) http.Handler {
 		}
 		jsonOut(w, map[string]bool{"ok": true})
 	})
+	api("/api/adblock", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" {
+			var req struct {
+				Enabled *bool
+				Lists   []BlockList
+				Allow   *[]string
+				Deny    *[]string
+				AddURL  string
+				AddName string
+			}
+			json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req)
+			s.mu.Lock()
+			if req.Enabled != nil {
+				s.cfg.AdBlock = *req.Enabled
+			}
+			if req.Lists != nil {
+				// only switch lists on or off, or remove them; URLs come from known lists or AddURL
+				keep := []BlockList{}
+				for _, l := range s.cfg.BlockLists {
+					for _, x := range req.Lists {
+						if x.URL == l.URL {
+							l.On = x.On
+							keep = append(keep, l)
+						}
+					}
+				}
+				s.cfg.BlockLists = keep
+			}
+			if u := strings.TrimSpace(req.AddURL); strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") {
+				exists := false
+				for _, l := range s.cfg.BlockLists {
+					exists = exists || l.URL == u
+				}
+				if !exists {
+					name := strings.TrimSpace(req.AddName)
+					if name == "" {
+						name = u
+					}
+					s.cfg.BlockLists = append(s.cfg.BlockLists, BlockList{Name: name, URL: u, On: true})
+				}
+			}
+			if req.Allow != nil {
+				s.cfg.Allow = cleanDomains(*req.Allow)
+			}
+			if req.Deny != nil {
+				s.cfg.Deny = cleanDomains(*req.Deny)
+			}
+			saveConfig(s.cfg)
+			s.mu.Unlock()
+			s.reloadCh <- req.AddURL != "" || req.Lists != nil
+		}
+		states, total, loading := s.blocker.Snapshot()
+		s.mu.Lock()
+		type lv struct {
+			BlockList
+			listState
+		}
+		lists := []lv{}
+		for _, l := range s.cfg.BlockLists {
+			lists = append(lists, lv{l, states[l.URL]})
+		}
+		out := map[string]any{"enabled": s.cfg.AdBlock, "lists": lists, "allow": s.cfg.Allow, "deny": s.cfg.Deny, "total": total, "loading": loading,
+			"blocked": s.dns.Blocked.Load(), "queries": s.dns.Queries.Load(), "top": s.dns.TopBlocked(15)}
+		s.mu.Unlock()
+		jsonOut(w, out)
+	})
+	api("/api/adblock/refresh", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		for _, l := range s.cfg.BlockLists {
+			os.Chtimes(cacheFile(l.URL), time.Unix(0, 0), time.Unix(0, 0)) // make them "old" so they download again
+		}
+		s.mu.Unlock()
+		s.reloadCh <- true
+		jsonOut(w, map[string]bool{"ok": true})
+	})
+	api("/api/activity", func(w http.ResponseWriter, r *http.Request) {
+		ip := ""
+		s.mu.Lock()
+		if p := find(r.URL.Query().Get("key")); p != nil {
+			ip = p.Address
+		}
+		s.mu.Unlock()
+		if r.URL.Query().Get("key") != "" && ip == "" {
+			http.Error(w, "not found", 404)
+			return
+		}
+		jsonOut(w, map[string]any{"recent": s.dns.Recent(ip, 150)})
+	})
+	api("/api/usage", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		p := find(r.URL.Query().Get("key"))
+		if p == nil {
+			http.Error(w, "not found", 404)
+			return
+		}
+		days := []map[string]any{}
+		for i := 29; i >= 0; i-- {
+			d := time.Now().AddDate(0, 0, -i).Format("2006-01-02")
+			u := p.Usage[d]
+			days = append(days, map[string]any{"day": d, "rx": u[0], "tx": u[1]})
+		}
+		jsonOut(w, map[string]any{"name": p.Name, "days": days, "totalRx": p.TotalRx, "totalTx": p.TotalTx})
+	})
 	api("/api/check", func(w http.ResponseWriter, r *http.Request) {
 		// ask the network again right away
 		ip := fetchPublicIP()
@@ -580,6 +825,12 @@ func safeName(n string) string {
 }
 
 func (s *Server) shutdown() {
+	if s.dev != nil {
+		s.trackUsage()
+		s.mu.Lock()
+		saveConfig(s.cfg)
+		s.mu.Unlock()
+	}
 	if s.cfg.UPnP {
 		upnpUnmap(s.cfg.Port)
 	}
@@ -619,6 +870,8 @@ func main() {
 	}
 	log.Printf("Veil Server %s listening on UDP %d, dashboard %s", version, cfg.Port, uiURL)
 	go s.watchNetwork()
+	go s.blockLoop()
+	go s.usageLoop()
 	tokenRaw := make([]byte, 18)
 	rand.Read(tokenRaw)
 	token := hex.EncodeToString(tokenRaw)

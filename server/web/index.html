@@ -61,6 +61,33 @@ td.actions { text-align: right; white-space: nowrap; }
 .switch input:checked + span { background: var(--accent); }
 .switch input:checked + span::after { transform: translateX(18px); }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #262c42; padding: 10px 16px; border-radius: 12px; display: none; }
+.ab-head { display: flex; align-items: center; gap: 12px; }
+.ab-head .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ab-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; margin-top: 12px; }
+.ab-list { display: flex; flex-direction: column; gap: 6px; }
+.ab-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--card2); }
+.ab-item .grow { flex: 1; min-width: 0; }
+.ab-item small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-item .err { color: var(--warn); }
+textarea { width: 100%; min-height: 90px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; resize: vertical; outline: none; }
+.top li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.top { list-style: none; margin: 6px 0 0; padding: 0; max-height: 230px; overflow: auto; }
+.top code { border: 0; background: none; padding: 0; }
+.mini { padding: 5px 9px; font-size: 12.5px; }
+.adsw { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; vertical-align: middle; font-size: 12px; color: var(--muted); }
+.adsw .switch { display: inline-block; width: 38px; height: 22px; }
+.adsw .switch span::after { width: 16px; height: 16px; }
+.adsw .switch input:checked + span::after { transform: translateX(16px); }
+.adsw input:disabled + span { opacity: .4; cursor: default; }
+.chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.chart .b { flex: 1; display: flex; flex-direction: column-reverse; min-width: 4px; }
+.chart .rx { background: var(--accent); border-radius: 3px 3px 0 0; }
+.chart .tx { background: var(--on); opacity: .8; }
+.log { max-height: 55vh; overflow: auto; font-size: 13px; }
+.log div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.log .bl { color: var(--bad); }
+.log time { color: var(--muted); flex: none; width: 70px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .ab-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } .hide-sm { display: none; } }
 </style>
 </head>
@@ -90,6 +117,38 @@ td.actions { text-align: right; white-space: nowrap; }
       <thead><tr><th data-t="Name">Name</th><th class="hide-sm" data-t="VPN address">VPN address</th><th data-t="Last seen">Last seen</th><th class="hide-sm" data-t="Data">Data</th><th></th></tr></thead>
       <tbody id="peers"></tbody>
     </table>
+  </div>
+
+  <div class="section-head"><h2 data-t="Ad blocker">Ad blocker</h2></div>
+  <div class="card" id="abCard">
+    <div class="ab-head">
+      <label class="switch"><input type="checkbox" id="abOn"><span></span></label>
+      <div><b id="abState">–</b><div class="hint" id="abSub"></div></div>
+      <div style="margin-left:auto;text-align:right"><div class="big" id="abBlocked">0</div><div class="hint" data-t="ads and trackers blocked">ads and trackers blocked</div></div>
+    </div>
+    <div class="ab-grid">
+      <div>
+        <div class="hint" style="margin-bottom:6px" data-t="Block lists">Block lists</div>
+        <div class="ab-list" id="abLists"></div>
+        <div class="row" style="justify-content:flex-start">
+          <button class="btn mini" id="abRefresh" data-t="Update lists now">Update lists now</button>
+          <button class="btn mini" id="abAddList" data-t="Add a list…">Add a list…</button>
+        </div>
+      </div>
+      <div>
+        <div class="hint" data-t="Most blocked">Most blocked</div>
+        <ul class="top" id="abTop"></ul>
+      </div>
+      <div>
+        <div class="hint" data-t="Always allow (one site per line)">Always allow (one site per line)</div>
+        <textarea id="abAllow" spellcheck="false" placeholder="example.com"></textarea>
+      </div>
+      <div>
+        <div class="hint" data-t="Always block (one site per line)">Always block (one site per line)</div>
+        <textarea id="abDeny" spellcheck="false" placeholder="tiktok.com"></textarea>
+      </div>
+    </div>
+    <div class="row"><button class="btn primary" id="abSave" data-t="Save lists">Save lists</button></div>
   </div>
   <p class="hint" style="margin-top:18px" data-t="footer">Phones and computers connect with the Veil app (Android, Windows, Mac) or the free WireGuard app (iPhone). Keep this computer on and connected to the internet.</p>
 </div>
@@ -122,6 +181,18 @@ td.actions { text-align: right; white-space: nowrap; }
     <button class="btn danger" id="quitBtn" data-t="Stop server">Stop server</button>
     <button class="btn primary" id="saveSet" data-t="Save">Save</button>
   </div>
+</div></div>
+<div class="modal" id="usageModal"><div class="dialog" style="width:560px">
+  <h3 id="usageTitle"></h3>
+  <div class="chart" id="usageChart"></div>
+  <div class="hint" id="usageInfo" style="margin-top:8px"></div>
+  <div class="row"><button class="btn" data-close data-t="Done">Done</button></div>
+</div></div>
+<div class="modal" id="actModal"><div class="dialog" style="width:620px">
+  <h3 id="actTitle"></h3>
+  <div class="hint" data-t="actHint" style="margin-bottom:8px"></div>
+  <div class="log" id="actLog"></div>
+  <div class="row"><button class="btn" data-close data-t="Done">Done</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 

@@ -59,6 +59,15 @@ no administrator rights, no extra network adapter and no Windows NAT settings. I
 (where the ad blocker plugs in), notices when your public IP changes, and can start together with Windows.
 The dashboard only listens on `127.0.0.1` and every request needs a secret token embedded in the page.
 
+
+### Ad blocker (1.1)
+Veil Server blocks ads, trackers and malware sites for every device on the VPN – phones, tablets and computers – without installing anything on them.
+- Uses well-known lists (StevenBlack, OISD, URLhaus; AdGuard optional), keeps a copy on the server and updates them every day
+- Turn it off for a single device (for example a TV that needs ads to play videos)
+- Your own **Always allow** and **Always block** lists
+- **Most blocked** sites and each device's **Activity** (the latest sites it looked up; blocked ones in red)
+- **Data usage** per device that survives restarts, with a 30-day chart
+
 ## How it works
 
 ```
@@ -106,3 +115,8 @@ On Windows, put `wintun.dll` (from wintun.net) next to `veild.exe` in `desktop/b
 ## License
 
 [MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas
+
+## Changes
+
+### 1.1.0
+- Veil Server: ad, tracker and malware blocker with daily list updates, per-device switch, allow/block lists, most blocked sites, device activity, data usage per device with a 30-day chart
