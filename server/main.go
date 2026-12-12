@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,7 +34,7 @@ import (
 	"golang.zx2c4.com/wireguard/device"
 )
 
-var version = "1.1.0"
+var version = "1.1.1"
 
 func sprintf(f string, a ...any) string { return fmt.Sprintf(f, a...) }
 
@@ -803,6 +804,32 @@ func (s *Server) handler(token string) http.Handler {
 		}
 		s.mu.Unlock()
 		jsonOut(w, map[string]string{"publicIP": ip})
+	})
+	// updates from GitHub Releases: the dashboard shows a banner and installs with one click
+	api("/api/update", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, checkForUpdate("SantaNarko/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`)))
+	})
+	api("/api/update/install", func(w http.ResponseWriter, r *http.Request) {
+		info := checkForUpdate("SantaNarko/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`))
+		if !info.Newer || info.Asset == "" {
+			jsonOut(w, map[string]any{"ok": false, "error": "no update for this computer"})
+			return
+		}
+		next, err := downloadUpdate(info.Asset, "VeilServer-Windows.exe", nil)
+		if err == nil {
+			var self string
+			if self, err = swapInUpdate(next); err == nil {
+				jsonOut(w, map[string]any{"ok": true, "version": info.Latest})
+				go func() {
+					time.Sleep(300 * time.Millisecond)
+					s.shutdown()
+					restartAfterUpdate(self, os.Args[1:])
+					os.Exit(0)
+				}()
+				return
+			}
+		}
+		jsonOut(w, map[string]any{"ok": false, "error": err.Error()})
 	})
 	api("/api/quit", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]bool{"ok": true})

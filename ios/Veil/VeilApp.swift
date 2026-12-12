@@ -10,6 +10,7 @@ struct VeilApp: App {
             ContentView()
                 .environmentObject(store)
                 .preferredColorScheme(.dark)
+                .modifier(UpdateAlert())
         }
     }
 }

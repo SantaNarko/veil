@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
         a = VeilApp.app;
         build();
         handleIntent(getIntent());
+        UpdateCheck.run(this, false);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); }

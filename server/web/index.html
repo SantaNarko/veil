@@ -37,6 +37,9 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
 h2 { font-size: 16px; margin: 0; }
 .section-head { display: flex; align-items: center; margin: 22px 0 10px; }
 .section-head .btn { margin-left: auto; }
+#updateLine { margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+#updateLine[hidden] { display: none; }
+.btn.small { padding: 3px 10px; font-size: 12px; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 10px; }
 td { padding: 12px 10px; border-top: 1px solid var(--line); }
@@ -95,7 +98,7 @@ textarea { width: 100%; min-height: 90px; background: var(--bg); color: var(--te
 <div class="wrap">
   <header>
     <img src="icon.png" alt="">
-    <div><h1>Veil Server</h1><div class="sub" id="subline"></div></div>
+    <div><h1>Veil Server</h1><div class="sub" id="subline"></div><div class="sub" id="updateLine" hidden><b id="updateText"></b> <button class="btn small" id="updateBtn"></button></div></div>
     <div class="right">
       <button class="btn" id="langBtn">LT</button>
       <button class="btn" id="settingsBtn" data-t="Settings">Settings</button>

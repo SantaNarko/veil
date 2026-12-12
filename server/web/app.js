@@ -19,7 +19,7 @@ const LT = {
   'portTitle': 'Routeryje reikia atidaryti portą', 'portIntro': 'Routeris automatiškai neatidarė porto. Padaryk tai vieną kartą:',
   'portStep1': 'Atidaryk routerio puslapį', 'portStep2': 'Rask „Port Forwarding“ arba „NAT“ (Zyxel: Network Setting → NAT).',
   'portStep3': 'Pridėk taisyklę: protokolas UDP, išorinis ir vidinis portas', 'portStep4': 'vidinis IP (šis kompiuteris)', 'portStep5': 'Išsaugok. Tada telefone išjunk Wi-Fi ir pabandyk prisijungti per mobilųjį internetą.',
-  'noIp': 'Nepavyko nustatyti viešo IP. Patikrink interneto ryšį.', 'uptime': 'veikia nuo', 'version': 'versija',
+  'noIp': 'Nepavyko nustatyti viešo IP. Patikrink interneto ryšį.', 'uptime': 'veikia nuo', 'version': 'versija', 'updateAvail': 'Yra nauja versija', 'updateBtn': 'Atnaujinti', 'updating': 'Atnaujinama… serveris tuoj vėl veiks', 'updateFail': 'Atnaujinti nepavyko', 'updatePage': 'Atsisiųsti',
   'Ad blocker': 'Reklamų blokatorius', 'ads and trackers blocked': 'užblokuota reklamų ir sekiklių', 'Block lists': 'Blokavimo sąrašai', 'Update lists now': 'Atnaujinti sąrašus dabar',
   'Add a list…': 'Pridėti sąrašą…', 'Most blocked': 'Dažniausiai blokuojama', 'Always allow (one site per line)': 'Visada leisti (po vieną svetainę eilutėje)',
   'Always block (one site per line)': 'Visada blokuoti (po vieną svetainę eilutėje)', 'Save lists': 'Išsaugoti sąrašus', 'abOn': 'Įjungtas visiems įrenginiams', 'abOff': 'Išjungtas',
@@ -40,7 +40,7 @@ const t = (k) => (lang === 'lt' ? LT[k] : null) || ({
   portTitle: 'Open a port on your router', portIntro: 'Your router did not open the port automatically. Do this once:',
   portStep1: 'Open your router page', portStep2: 'Find “Port Forwarding” or “NAT” (Zyxel: Network Setting → NAT).',
   portStep3: 'Add a rule: protocol UDP, external and internal port', portStep4: 'internal IP (this computer)', portStep5: 'Save. Then turn off Wi-Fi on your phone and try to connect over mobile data.',
-  noIp: 'Could not find your public IP. Check the internet connection.', uptime: 'running since', version: 'version',
+  noIp: 'Could not find your public IP. Check the internet connection.', uptime: 'running since', version: 'version', updateAvail: 'A new version is available', updateBtn: 'Update', updating: 'Updating… the server is back in a moment', updateFail: 'The update failed', updatePage: 'Download',
   abOn: 'On for all devices', abOff: 'Off', abSub: 'blocked addresses', abLoading: 'downloading lists…', names: 'names', updated: 'updated', nothingYet: 'Nothing blocked yet.',
   usageInfo: 'Last 30 days', actHint: 'The latest sites this device looked up. Red ones were blocked.', listUrl: 'List address (hosts file or a list of domains):',
   adsOffFor: 'Ad blocking is off for this device',
@@ -222,3 +222,26 @@ applyLang();
 refreshAds(true);
 setInterval(refresh, 3000);
 setInterval(refreshAds, 5000);
+
+
+// ---- updates: a banner under the title when GitHub has a newer Veil Server
+async function checkServerUpdate() {
+  let u;
+  try { u = await api('/api/update'); } catch (e) { return; }
+  if (!u || !u.newer) return;
+  $('updateText').textContent = `${t('updateAvail')}: ${u.latest}`;
+  const b = $('updateBtn');
+  b.textContent = u.asset ? t('updateBtn') : t('updatePage');
+  b.onclick = async () => {
+    if (!u.asset) { window.open(u.page, '_blank'); return; }
+    b.disabled = true; b.textContent = t('updating');
+    try {
+      const r = await api('/api/update/install', {});
+      if (!r.ok) throw new Error(r.error);
+      setTimeout(() => location.reload(), 8000);
+    } catch (e) { b.disabled = false; b.textContent = t('updateBtn'); alert(t('updateFail') + ': ' + e.message); }
+  };
+  $('updateLine').hidden = false;
+}
+setTimeout(checkServerUpdate, 3000);
+setInterval(checkServerUpdate, 12 * 3600 * 1000);
