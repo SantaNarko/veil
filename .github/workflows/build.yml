@@ -120,5 +120,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.release }}
           name: Veil ${{ github.event.inputs.release }}
-          files: out/*
+          files: |
+            out/*
+            out/**/*.exe
           make_latest: true
