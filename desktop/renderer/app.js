@@ -8,7 +8,7 @@ const T = {
     down: 'Download', up: 'Upload', session: 'This session', server: 'Server', servers: 'Servers', done: 'Done',
     addServer: 'Add a server', cancel: 'Cancel', addHint: 'Open a WireGuard .conf file or a QR code picture, drop it here, or paste the config text.',
     name: 'Name', config: 'Config', openFile: 'Open file or QR', save: 'Add', settings: 'Settings', language: 'Language',
-    totalData: 'Data through Veil', version: 'Version',
+    totalData: 'Data through Veil', version: 'Version', checkUpdates: 'Check for updates',
     about: 'Veil is a free, open-source VPN app built on WireGuard. Your traffic goes encrypted through your own server.',
     added: 'Server added', removed: 'Server removed', noQR: 'No QR code was found in that picture.',
     confirmRemove: 'Remove this server?', rename: 'New name', fullTunnel: 'All traffic', splitTunnel: 'Some traffic',
@@ -20,7 +20,7 @@ const T = {
     down: 'Atsisiuntimas', up: 'Išsiuntimas', session: 'Šis seansas', server: 'Serveris', servers: 'Serveriai', done: 'Baigta',
     addServer: 'Pridėti serverį', cancel: 'Atšaukti', addHint: 'Atidaryk WireGuard .conf failą ar QR kodo nuotrauką, nutempk čia arba įklijuok konfigūraciją.',
     name: 'Pavadinimas', config: 'Konfigūracija', openFile: 'Atidaryti failą ar QR', save: 'Pridėti', settings: 'Nustatymai', language: 'Kalba',
-    totalData: 'Duomenų per Veil', version: 'Versija',
+    totalData: 'Duomenų per Veil', version: 'Versija', checkUpdates: 'Ieškoti atnaujinimų',
     about: 'Veil yra nemokama atviro kodo VPN programėlė, sukurta su WireGuard. Tavo duomenys šifruoti keliauja per tavo paties serverį.',
     added: 'Serveris pridėtas', removed: 'Serveris pašalintas', noQR: 'Nuotraukoje QR kodo nerasta.',
     confirmRemove: 'Pašalinti šį serverį?', rename: 'Naujas pavadinimas', fullTunnel: 'Visas srautas', splitTunnel: 'Dalis srauto',
@@ -311,6 +311,7 @@ let autoLang = 'en';
   selected = s.selected;
   $('langSelect').value = s.language;
   $('version').textContent = s.version;
+  $('checkUpdates').onclick = () => veil.checkUpdates();
   $('totalData').textContent = fmtBytes((s.totalRx || 0) + (s.totalTx || 0));
   if (s.platform === 'darwin') document.body.classList.add('mac');
   await refreshServers();

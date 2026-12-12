@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('veil', {
+  checkUpdates: () => ipcRenderer.invoke('updater:check'),
   listServers: () => ipcRenderer.invoke('servers:list'),
   addServer: (name, config) => ipcRenderer.invoke('servers:add', { name, config }),
   renameServer: (id, name) => ipcRenderer.invoke('servers:rename', { id, name }),

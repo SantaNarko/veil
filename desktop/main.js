@@ -11,6 +11,12 @@ const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
 
 let win = null;
+
+// updates from GitHub Releases (Settings → Check for updates, and once a day by itself)
+require('./updater')({
+  repo: 'SantaNarko/veil', name: 'Veil', window: () => win,
+  lang: () => { try { const l = loadSettings().language; return l && l !== 'auto' ? l : app.getLocale(); } catch { return app.getLocale(); } },
+});
 let tray = null;
 let quitting = false;
 let helperStarting = null;
