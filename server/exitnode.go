@@ -42,6 +42,8 @@ type exitTun struct {
 
 	serverIP netip.Addr
 	dns      *DNSProxy
+	// devAPI receives TCP connections to port 80 of the server's tunnel address (the device API)
+	devAPI func(net.Conn)
 
 	ActiveTCP atomic.Int64
 	ActiveUDP atomic.Int64
@@ -164,6 +166,17 @@ func (t *exitTun) allowed(dst netip.AddrPort) bool {
 func (t *exitTun) handleTCP(r *tcp.ForwarderRequest) {
 	id := r.ID()
 	dst := addrPort(id.LocalAddress, id.LocalPort)
+	if dst.Addr() == t.serverIP && dst.Port() == 80 && t.devAPI != nil {
+		var wq waiter.Queue
+		ep, terr := r.CreateEndpoint(&wq)
+		if terr != nil {
+			r.Complete(true)
+			return
+		}
+		r.Complete(false)
+		go t.devAPI(gonet.NewTCPConn(&wq, ep))
+		return
+	}
 	if !t.allowed(dst) || dst.Addr() == t.serverIP {
 		r.Complete(true)
 		return

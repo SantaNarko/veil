@@ -24,6 +24,42 @@ type DNSProxy struct {
 	log   [800]QueryEntry
 	logN  int
 	top   map[string]int
+	devs  map[string]*devCounter
+}
+
+type devCounter struct {
+	day                   string
+	queries, blocked, all int64
+	top                   map[string]int
+}
+
+type DeviceStats struct {
+	QueriesToday, BlockedToday, BlockedTotal int64
+	Top                                      []TopEntry
+}
+
+// DeviceStats returns one device's ad blocker numbers (today, since the server started, and its most blocked names).
+func (d *DNSProxy) DeviceStats(ip string) DeviceStats {
+	d.logMu.Lock()
+	defer d.logMu.Unlock()
+	c := d.devs[ip]
+	if c == nil {
+		return DeviceStats{Top: []TopEntry{}}
+	}
+	out := DeviceStats{BlockedTotal: c.all, Top: []TopEntry{}}
+	if c.day == time.Now().Format("2006-01-02") {
+		out.QueriesToday, out.BlockedToday = c.queries, c.blocked
+	}
+	for k, v := range c.top {
+		out.Top = append(out.Top, TopEntry{k, v})
+	}
+	sort.Slice(out.Top, func(i, j int) bool {
+		return out.Top[i].Count > out.Top[j].Count || (out.Top[i].Count == out.Top[j].Count && out.Top[i].Name < out.Top[j].Name)
+	})
+	if len(out.Top) > 5 {
+		out.Top = out.Top[:5]
+	}
+	return out
 }
 
 type QueryEntry struct {
@@ -38,6 +74,26 @@ func (d *DNSProxy) record(ip, name string, blocked bool) {
 	defer d.logMu.Unlock()
 	d.log[d.logN%len(d.log)] = QueryEntry{T: time.Now().Unix(), IP: ip, Name: name, Blocked: blocked}
 	d.logN++
+	if d.devs == nil {
+		d.devs = map[string]*devCounter{}
+	}
+	c := d.devs[ip]
+	if c == nil {
+		c = &devCounter{top: map[string]int{}}
+		d.devs[ip] = c
+	}
+	if today := time.Now().Format("2006-01-02"); c.day != today {
+		c.day, c.queries, c.blocked = today, 0, 0
+	}
+	c.queries++
+	if blocked {
+		c.blocked++
+		c.all++
+		if len(c.top) > 5000 {
+			c.top = map[string]int{}
+		}
+		c.top[name]++
+	}
 	if blocked {
 		if d.top == nil || len(d.top) > 20000 {
 			d.top = map[string]int{}

@@ -112,6 +112,11 @@ On Windows, put `wintun.dll` (from wintun.net) next to `veild.exe` in `desktop/b
 
 "WireGuard" is a registered trademark of Jason A. Donenfeld. Veil is an independent project.
 
+
+## Windows installer
+
+The Windows installer is made with [Nova Setup](https://github.com/SantaNarko/nova-setup). It needs no administrator rights, replaces an older Veil installation, and adds Veil to **Settings → Apps** with an uninstaller. If Windows SmartScreen warns you, choose **More info → Run anyway**. See the [code signing policy](CODE_SIGNING.md).
+
 ## License
 
 [MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas

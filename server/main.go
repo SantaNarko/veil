@@ -279,6 +279,7 @@ func (s *Server) start() error {
 		return err
 	}
 	s.tun = t
+	s.startDeviceAPI()
 	s.dev = device.NewDevice(t, conn.NewDefaultBind(), device.NewLogger(device.LogLevelError, "veil-server: "))
 	if err := s.dev.IpcSet(s.uapi(true)); err != nil {
 		return err
