@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   windows:
@@ -28,6 +29,10 @@ jobs:
         run: |
           go vet ./...
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-H windowsgui -s -w" -o ../desktop/dist-server/VeilServer-Windows.exe .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../desktop/dist-server/VeilServer-Linux-x86_64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../desktop/dist-server/VeilServer-Linux-arm64 .
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../desktop/dist-server/VeilServer-macOS-arm64 .
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../desktop/dist-server/VeilServer-macOS-x64 .
       - name: Build the VPN helper
         shell: bash
         run: |
@@ -50,10 +55,10 @@ jobs:
         uses: Vakajank-cy/nova-setup@main
         with:
           name: Veil
-          version: "1.1.5"
+          version: "1.1.6"
           dir: desktop/dist/win-unpacked
           exe: Veil.exe
-          out: desktop/dist/Veil-Setup-1.1.5-Windows.exe
+          out: desktop/dist/Veil-Setup-1.1.6-Windows.exe
           icon: desktop/assets/icon.png
           id: com.vakajank.veil
           accent: "#5b8cff"
@@ -76,7 +81,7 @@ jobs:
           name: windows
           path: |
             desktop/dist/*.exe
-            desktop/dist-server/*.exe
+            desktop/dist-server/*
 
   macos:
     runs-on: macos-latest
@@ -149,4 +154,12 @@ jobs:
           files: |
             out/*
             out/**/*.exe
+            out/**/VeilServer-*
           make_latest: true
+      - uses: actions/checkout@v4
+        with: { path: src }
+      - name: Add the Android app and start the iPhone build
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release upload "${{ github.event.inputs.release }}" src/releases/*.apk --clobber -R "${{ github.repository }}"
+          gh workflow run ios.yml -R "${{ github.repository }}" -f release="${{ github.event.inputs.release }}"

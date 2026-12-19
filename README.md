@@ -47,7 +47,7 @@ Veil is not code-signed yet, so the first time you run it:
 
 ## Veil Server: your own VPN server at home
 
-`VeilServer-Windows.exe` turns a Windows computer at home into the VPN server.
+`VeilServer-Windows.exe` turns a Windows computer at home into the VPN server. There are also versions for a Mac (`VeilServer-macOS-arm64` for Apple chip, `VeilServer-macOS-x64` for Intel) and for Linux, including a Raspberry Pi (`VeilServer-Linux-x86_64`, `VeilServer-Linux-arm64`); on those, make the file executable (`chmod +x`) and run it with `sudo`.
 
 1. Run it. A page opens in your browser at `http://127.0.0.1:51821`.
 2. Veil Server asks your router to open UDP port 51820 (UPnP). If the router does not allow that, the page shows
