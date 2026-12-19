@@ -1,4 +1,4 @@
-package com.santanarko.veil;
+package com.vakajank.veil;
 
 import android.app.Application;
 import android.content.Context;

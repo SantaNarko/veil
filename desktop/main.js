@@ -14,7 +14,7 @@ let win = null;
 
 // updates from GitHub Releases (Settings → Check for updates, and once a day by itself)
 require('./updater')({
-  repo: 'SantaNarko/veil', name: 'Veil', window: () => win,
+  repo: 'Vakajank-cy/veil', name: 'Veil', window: () => win,
   lang: () => { try { const l = loadSettings().language; return l && l !== 'auto' ? l : app.getLocale(); } catch { return app.getLocale(); } },
 });
 let tray = null;
@@ -306,7 +306,7 @@ ipcMain.handle('usage:add', (_e, { rx, tx }) => {
 
 // ---------- app ----------
 app.whenReady().then(async () => {
-  app.setAppUserModelId('com.santanarko.veil');
+  app.setAppUserModelId('com.vakajank.veil');
   createWindow();
   tray = new Tray(trayImage(false));
   tray.on('click', showWindow);

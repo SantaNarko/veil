@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 android {
-  namespace 'com.santanarko.veil'
+  namespace 'com.vakajank.veil'
   compileSdk 35
   defaultConfig {
-    applicationId 'com.santanarko.veil'
+    applicationId 'com.vakajank.veil'
     minSdk 24
     targetSdk 35
     versionCode 2

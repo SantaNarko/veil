@@ -1,4 +1,4 @@
-package com.santanarko.veil;
+package com.vakajank.veil;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /** Once a day: is there a newer Veil on GitHub? If so, offer the new .apk. Only public release info is read. */
 final class UpdateCheck {
-    static final String API = "https://api.github.com/repos/SantaNarko/veil/releases/latest";
+    static final String API = "https://api.github.com/repos/Vakajank-cy/veil/releases/latest";
 
     static boolean newer(String a, String b) {
         String[] pa = a.replaceFirst("^v", "").split("[.-]"), pb = b.replaceFirst("^v", "").split("[.-]");

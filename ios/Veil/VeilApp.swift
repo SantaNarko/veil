@@ -270,7 +270,7 @@ struct AboutView: View {
                 Text(L("A free, open-source VPN app built on WireGuard. Your traffic goes encrypted through your own server.",
                        "Nemokama atviro kodo VPN programėlė, sukurta su WireGuard. Tavo duomenys šifruoti keliauja per tavo paties serverį."))
                     .multilineTextAlignment(.center).foregroundColor(.veilMuted)
-                Link("github.com/SantaNarko/veil", destination: URL(string: "https://github.com/SantaNarko/veil")!)
+                Link("github.com/Vakajank-cy/veil", destination: URL(string: "https://github.com/Vakajank-cy/veil")!)
                 Text("© 2026 Vakaris Jonas Jankauskas · MIT").font(.footnote).foregroundColor(.veilMuted)
                 Text("WireGuard® is a registered trademark of Jason A. Donenfeld.").font(.caption2).foregroundColor(.veilMuted)
                 Spacer()

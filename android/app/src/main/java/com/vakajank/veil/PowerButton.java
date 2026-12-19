@@ -1,4 +1,4 @@
-package com.santanarko.veil;
+package com.vakajank.veil;
 
 import android.animation.ValueAnimator;
 import android.content.Context;

@@ -1,4 +1,4 @@
-package com.santanarko.veil;
+package com.vakajank.veil;
 
 import android.content.Intent;
 import android.net.VpnService;

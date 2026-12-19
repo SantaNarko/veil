@@ -1,4 +1,4 @@
-module github.com/SantaNarko/veil/server
+module github.com/Vakajank-cy/veil/server
 
 go 1.26.0
 

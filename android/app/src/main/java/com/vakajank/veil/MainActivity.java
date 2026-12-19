@@ -1,4 +1,4 @@
-package com.santanarko.veil;
+package com.vakajank.veil;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -399,7 +399,7 @@ public class MainActivity extends Activity {
         String msg = t("Data through Veil: ", "Duomenų per Veil: ") + bytes(a.totalBytes()) + "\n"
                 + t("Version ", "Versija ") + BuildConfigVersion() + "\n\n"
                 + t("Veil is a free, open-source VPN app built on WireGuard.", "Veil yra nemokama atviro kodo VPN programėlė, sukurta su WireGuard.")
-                + "\ngithub.com/SantaNarko/veil";
+                + "\ngithub.com/Vakajank-cy/veil";
         TextView info = text(msg, 14, MUTED, false);
         info.setPadding(dp(24), dp(4), dp(24), dp(8));
         new AlertDialog.Builder(this).setTitle(t("Settings · Language", "Nustatymai · Kalba"))

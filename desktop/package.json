@@ -6,7 +6,7 @@
   "main": "main.js",
   "author": "Vakaris Jonas Jankauskas",
   "license": "MIT",
-  "homepage": "https://github.com/SantaNarko/veil",
+  "homepage": "https://github.com/Vakajank-cy/veil",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder"
@@ -17,7 +17,7 @@
     "jsqr": "^1.4.0"
   },
   "build": {
-    "appId": "com.santanarko.veil",
+    "appId": "com.vakajank.veil",
     "productName": "Veil",
     "npmRebuild": false,
     "files": [

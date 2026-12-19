@@ -1,4 +1,4 @@
-module github.com/SantaNarko/veil/daemon
+module github.com/Vakajank-cy/veil/daemon
 
 go 1.26.0
 

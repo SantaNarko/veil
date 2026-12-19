@@ -20,7 +20,7 @@ final class UpdateCheck: ObservableObject {
     func run() async {
         let d = UserDefaults.standard
         guard Date().timeIntervalSince1970 - d.double(forKey: "updateLast") > 20 * 3600 else { return }
-        var req = URLRequest(url: URL(string: "https://api.github.com/repos/SantaNarko/veil/releases/latest")!)
+        var req = URLRequest(url: URL(string: "https://api.github.com/repos/Vakajank-cy/veil/releases/latest")!)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.timeoutInterval = 15
         guard let (data, resp) = try? await URLSession.shared.data(for: req),

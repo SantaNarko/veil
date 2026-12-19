@@ -808,10 +808,10 @@ func (s *Server) handler(token string) http.Handler {
 	})
 	// updates from GitHub Releases: the dashboard shows a banner and installs with one click
 	api("/api/update", func(w http.ResponseWriter, r *http.Request) {
-		jsonOut(w, checkForUpdate("SantaNarko/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`)))
+		jsonOut(w, checkForUpdate("Vakajank-cy/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`)))
 	})
 	api("/api/update/install", func(w http.ResponseWriter, r *http.Request) {
-		info := checkForUpdate("SantaNarko/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`))
+		info := checkForUpdate("Vakajank-cy/veil", version, regexp.MustCompile(`(?i)^VeilServer-Windows\.exe$`))
 		if !info.Newer || info.Asset == "" {
 			jsonOut(w, map[string]any{"ok": false, "error": "no update for this computer"})
 			return

@@ -95,6 +95,6 @@ func L(_ en: String, _ lt: String) -> String {
 }
 
 enum Veil {
-    static let providerBundleID = "com.santanarko.veil.tunnel"
+    static let providerBundleID = "com.vakajank.veil.tunnel"
     static let configKey = "wgQuickConfig"
 }
